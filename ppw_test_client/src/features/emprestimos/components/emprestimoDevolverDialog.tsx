@@ -3,17 +3,17 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import * as React from 'react';
 import { useState } from 'react';
-import { devolverEmprestimo } from '../api/emprestimo.actions';
-import { Emprestimo } from '../type/emprestimo.type';
+import { registrarDevolucaoCommand } from '../api/emprestimo.commands';
+import { EmprestimoSummaryItemReadDto } from '../type/emprestimo-read.type';
 
 interface EmprestimoDevolverDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  emprestimoToReturn: Emprestimo | null;
+  emprestimoToReturn: EmprestimoSummaryItemReadDto | null;
   onSuccess?: () => void;
 }
 
@@ -47,7 +47,7 @@ export function EmprestimoDevolverDialog({
 
     setIsSubmitting(true);
     try {
-      const res = await devolverEmprestimo(emprestimoToReturn.id, {
+      const res = await registrarDevolucaoCommand(emprestimoToReturn.id, {
         temAvaria,
         descricaoAvaria: temAvaria ? descricaoAvaria : undefined,
       });

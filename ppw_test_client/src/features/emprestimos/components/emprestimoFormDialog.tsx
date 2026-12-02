@@ -8,17 +8,17 @@ import { Input } from '@/components/ui/input';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as React from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { createEmprestimo, updateEmprestimo } from '../api/emprestimo.actions';
+import { corrigirDadosEmprestimoCommand, criarReservaCommand } from '../api/emprestimo.commands';
 import {
   EmprestimoCreateSchema,
   emprestimoCreateSchema,
 } from '../schema/emprestimo.schema';
-import { Emprestimo, InitialActionState } from '../type/emprestimo.type';
+import { EmprestimoSummaryItemReadDto } from '../type/emprestimo-read.type';
 
 interface EmprestimoFormDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  emprestimoToEdit?: Emprestimo | null;
+  emprestimoToEdit?: EmprestimoSummaryItemReadDto | null;
   onSuccess?: () => void;
 }
 
@@ -40,7 +40,6 @@ export function EmprestimoFormDialog({
     },
   });
 
-  // Resetar e preencher valores ao abrir dialog
   React.useEffect(() => {
     if (isOpen) {
       form.clearErrors();
@@ -63,9 +62,10 @@ export function EmprestimoFormDialog({
   const onSubmit = async (data: EmprestimoCreateSchema) => {
     setIsSubmitting(true);
     try {
-      const res = isEditing && emprestimoToEdit
-        ? await updateEmprestimo(InitialActionState, { id: emprestimoToEdit.id, data })
-        : await createEmprestimo(InitialActionState, data);
+      const res =
+        isEditing && emprestimoToEdit
+          ? await corrigirDadosEmprestimoCommand(emprestimoToEdit.id, data)
+          : await criarReservaCommand(data);
 
       if (res.success) {
         onOpenChange(false);
