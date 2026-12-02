@@ -1,0 +1,12 @@
+node_modules/
+.next/
+dist/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+*.db
+*.tsbuildinfo
+Quinto trabalho avaliativo _ AVA*
+quinto_trabalho_avaliativo.md
