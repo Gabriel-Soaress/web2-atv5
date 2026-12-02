@@ -20,6 +20,7 @@
   "dependencies": {
     "@nestjs/common": "^11.0.1",
     "@nestjs/core": "^11.0.1",
+    "@nestjs/cqrs": "^11.0.3",
     "@nestjs/platform-express": "^11.0.1",
     "@prisma/adapter-pg": "6.19.3",
     "@types/pg": "^8.23.1",

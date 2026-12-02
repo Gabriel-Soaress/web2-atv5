@@ -8,14 +8,17 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Emprestimo, HistoricoItem } from '../type/emprestimo.type';
-import { getHistoricoEmprestimo } from '../api/emprestimo.actions';
+import {
+  EmprestimoSummaryItemReadDto,
+  HistoricoEmprestimoReadDto,
+} from '../type/emprestimo-read.type';
+import { getHistoricoEmprestimoQuery } from '../api/emprestimo.queries';
 import { Clock, ShieldCheck, User } from 'lucide-react';
 
 interface EmprestimoHistoricoDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  emprestimo?: Emprestimo | null;
+  emprestimo?: EmprestimoSummaryItemReadDto | null;
 }
 
 export function EmprestimoHistoricoDialog({
@@ -23,13 +26,13 @@ export function EmprestimoHistoricoDialog({
   onOpenChange,
   emprestimo,
 }: EmprestimoHistoricoDialogProps) {
-  const [logs, setLogs] = useState<HistoricoItem[]>([]);
+  const [logs, setLogs] = useState<HistoricoEmprestimoReadDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     if (isOpen && emprestimo?.id) {
       setIsLoading(true);
-      getHistoricoEmprestimo(emprestimo.id)
+      getHistoricoEmprestimoQuery(emprestimo.id)
         .then((data) => setLogs(data))
         .catch(() => setLogs([]))
         .finally(() => setIsLoading(false));
@@ -70,7 +73,6 @@ export function EmprestimoHistoricoDialog({
             <div className="relative border-l-2 border-indigo-200 ml-4 space-y-6 pl-4 my-2">
               {logs.map((log) => (
                 <div key={log.id} className="relative group">
-                  {/* Ponto na timeline */}
                   <div className="absolute -left-[23px] top-1 h-3.5 w-3.5 rounded-full bg-indigo-600 border-2 border-white" />
 
                   <div className="bg-slate-50 border rounded-lg p-3 text-xs space-y-1.5 shadow-sm">

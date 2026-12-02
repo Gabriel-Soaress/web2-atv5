@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../database/prisma.module';
-import { EmprestimosModule } from 'src/module/emprestimos/emprestimos.module';
+import { EmprestimosModule } from '../modules/emprestimos/emprestimos.module';
 
 @Module({
   imports: [PrismaModule, EmprestimosModule],

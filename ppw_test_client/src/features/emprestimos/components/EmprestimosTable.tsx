@@ -21,12 +21,16 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  cancelarEmprestimo,
-  getAllEmprestimos,
-  renovarEmprestimo,
-  retirarEmprestimo,
-} from '../api/emprestimo.actions';
-import { Emprestimo } from '../type/emprestimo.type';
+  cancelarReservaCommand,
+  registrarRetiradaCommand,
+  renovarPrazoCommand,
+} from '../api/emprestimo.commands';
+import { listEmprestimosSummaryQuery } from '../api/emprestimo.queries';
+import {
+  EMPTY_EMPRESTIMOS_SUMMARY,
+  EmprestimoSummaryItemReadDto,
+  ListEmprestimosSummaryReadDto,
+} from '../type/emprestimo-read.type';
 import { EmprestimoDeleteDialog } from './emprestimoDeleteDialog';
 import { EmprestimoDevolverDialog } from './emprestimoDevolverDialog';
 import { EmprestimoFormDialog } from './emprestimoFormDialog';
@@ -35,13 +39,15 @@ import { getEmprestimoColumns } from './emprestimos-columns';
 import styles from './emprestimos.module.css';
 
 interface EmprestimosTableProps {
-  initialData?: Emprestimo[];
+  initialSummary?: ListEmprestimosSummaryReadDto;
 }
 
 type StatusFilterTab = 'ALL' | 'RESERVADO' | 'ATIVOS' | 'ATRASADO' | 'FINALIZADO';
 
-export function EmprestimosTable({ initialData = [] }: EmprestimosTableProps) {
-  const [data, setData] = useState<Emprestimo[]>(initialData);
+export function EmprestimosTable({
+  initialSummary = EMPTY_EMPRESTIMOS_SUMMARY,
+}: EmprestimosTableProps) {
+  const [summary, setSummary] = useState<ListEmprestimosSummaryReadDto>(initialSummary);
   const [globalFilter, setGlobalFilter] = useState('');
   const [activeTab, setActiveTab] = useState<StatusFilterTab>('ALL');
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
@@ -49,25 +55,23 @@ export function EmprestimosTable({ initialData = [] }: EmprestimosTableProps) {
   );
   const [isLoading, setIsLoading] = useState(false);
 
-  // Estados dos dialogs
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<Emprestimo | null>(null);
+  const [editingItem, setEditingItem] = useState<EmprestimoSummaryItemReadDto | null>(null);
 
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const [deletingItem, setDeletingItem] = useState<Emprestimo | null>(null);
+  const [deletingItem, setDeletingItem] = useState<EmprestimoSummaryItemReadDto | null>(null);
 
   const [isDevolverOpen, setIsDevolverOpen] = useState(false);
-  const [devolvendoItem, setDevolvendoItem] = useState<Emprestimo | null>(null);
+  const [devolvendoItem, setDevolvendoItem] = useState<EmprestimoSummaryItemReadDto | null>(null);
 
   const [isHistoricoOpen, setIsHistoricoOpen] = useState(false);
-  const [historicoItem, setHistoricoItem] = useState<Emprestimo | null>(null);
+  const [historicoItem, setHistoricoItem] = useState<EmprestimoSummaryItemReadDto | null>(null);
 
-  // Recarregar dados
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const list = await getAllEmprestimos();
-      setData(list);
+      const projection = await listEmprestimosSummaryQuery();
+      setSummary(projection);
     } finally {
       setIsLoading(false);
     }
@@ -77,32 +81,15 @@ export function EmprestimosTable({ initialData = [] }: EmprestimosTableProps) {
     loadData();
   }, [loadData]);
 
-  // Contadores para métricas
-  const counts = useMemo(() => {
-    const total = data.length;
-    const reservado = data.filter((item) => item.status === 'RESERVADO').length;
-    const ativos = data.filter((item) => item.status === 'RETIRADO').length;
-    const atrasado = data.filter((item) => item.status === 'ATRASADO').length;
-    const finalizado = data.filter(
-      (item) =>
-        item.status === 'DEVOLVIDO' ||
-        item.status === 'DEVOLVIDO_COM_MULTA' ||
-        item.status === 'EXPIRADO' ||
-        item.status === 'CANCELADO',
-    ).length;
-    const totalMultas = data.reduce((acc, curr) => acc + (Number(curr.valorMulta) || 0), 0);
+  const { items, resumo } = summary;
 
-    return { total, reservado, ativos, atrasado, finalizado, totalMultas };
-  }, [data]);
-
-  // Filtragem conforme a tab ativa
   const filteredData = useMemo(() => {
-    if (activeTab === 'ALL') return data;
-    if (activeTab === 'RESERVADO') return data.filter((d) => d.status === 'RESERVADO');
-    if (activeTab === 'ATIVOS') return data.filter((d) => d.status === 'RETIRADO');
-    if (activeTab === 'ATRASADO') return data.filter((d) => d.status === 'ATRASADO');
+    if (activeTab === 'ALL') return items;
+    if (activeTab === 'RESERVADO') return items.filter((d) => d.status === 'RESERVADO');
+    if (activeTab === 'ATIVOS') return items.filter((d) => d.status === 'RETIRADO');
+    if (activeTab === 'ATRASADO') return items.filter((d) => d.status === 'ATRASADO');
     if (activeTab === 'FINALIZADO') {
-      return data.filter(
+      return items.filter(
         (d) =>
           d.status === 'DEVOLVIDO' ||
           d.status === 'DEVOLVIDO_COM_MULTA' ||
@@ -110,66 +97,74 @@ export function EmprestimosTable({ initialData = [] }: EmprestimosTableProps) {
           d.status === 'CANCELADO',
       );
     }
-    return data;
-  }, [data, activeTab]);
+    return items;
+  }, [items, activeTab]);
 
-  // Handlers
-  const handleOpenCreate = () => {
+  const handleOpenCreate = useCallback(() => {
     setEditingItem(null);
     setIsFormOpen(true);
-  };
+  }, []);
 
-  const handleOpenEdit = (item: Emprestimo) => {
+  const handleOpenEdit = useCallback((item: EmprestimoSummaryItemReadDto) => {
     setEditingItem(item);
     setIsFormOpen(true);
-  };
+  }, []);
 
-  const handleOpenDelete = (item: Emprestimo) => {
+  const handleOpenDelete = useCallback((item: EmprestimoSummaryItemReadDto) => {
     setDeletingItem(item);
     setIsDeleteOpen(true);
-  };
+  }, []);
 
-  const handleOpenDevolver = (item: Emprestimo) => {
+  const handleOpenDevolver = useCallback((item: EmprestimoSummaryItemReadDto) => {
     setDevolvendoItem(item);
     setIsDevolverOpen(true);
-  };
+  }, []);
 
-  const handleOpenHistorico = (item: Emprestimo) => {
+  const handleOpenHistorico = useCallback((item: EmprestimoSummaryItemReadDto) => {
     setHistoricoItem(item);
     setIsHistoricoOpen(true);
-  };
+  }, []);
 
-  const handleRetirar = async (id: string) => {
-    const res = await retirarEmprestimo(id);
-    if (res.success) {
-      setFeedback({ type: 'success', message: res.message || 'Retirada registrada com sucesso!' });
-      await loadData();
-    } else {
-      setFeedback({ type: 'error', message: res.message || 'Erro ao registrar retirada.' });
-    }
-  };
+  const handleRetirar = useCallback(
+    async (id: string) => {
+      const res = await registrarRetiradaCommand(id);
+      if (res.success) {
+        setFeedback({ type: 'success', message: res.message || 'Retirada registrada com sucesso!' });
+        await loadData();
+      } else {
+        setFeedback({ type: 'error', message: res.message || 'Erro ao registrar retirada.' });
+      }
+    },
+    [loadData],
+  );
 
-  const handleRenovar = async (id: string) => {
-    const res = await renovarEmprestimo(id);
-    if (res.success) {
-      setFeedback({ type: 'success', message: res.message || 'Prazo renovado com sucesso!' });
-      await loadData();
-    } else {
-      setFeedback({ type: 'error', message: res.message || 'Erro ao renovar prazo.' });
-    }
-  };
+  const handleRenovar = useCallback(
+    async (id: string) => {
+      const res = await renovarPrazoCommand(id);
+      if (res.success) {
+        setFeedback({ type: 'success', message: res.message || 'Prazo renovado com sucesso!' });
+        await loadData();
+      } else {
+        setFeedback({ type: 'error', message: res.message || 'Erro ao renovar prazo.' });
+      }
+    },
+    [loadData],
+  );
 
-  const handleCancelar = async (id: string) => {
-    const res = await cancelarEmprestimo(id);
-    if (res.success) {
-      setFeedback({ type: 'success', message: res.message || 'Reserva cancelada com sucesso!' });
-      await loadData();
-    } else {
-      setFeedback({ type: 'error', message: res.message || 'Erro ao cancelar reserva.' });
-    }
-  };
+  const handleCancelar = useCallback(
+    async (id: string) => {
+      const res = await cancelarReservaCommand(id);
+      if (res.success) {
+        setFeedback({ type: 'success', message: res.message || 'Reserva cancelada com sucesso!' });
+        await loadData();
+      } else {
+        setFeedback({ type: 'error', message: res.message || 'Erro ao cancelar reserva.' });
+      }
+    },
+    [loadData],
+  );
 
-  const columns = useMemo<ColumnDef<Emprestimo>[]>(
+  const columns = useMemo<ColumnDef<EmprestimoSummaryItemReadDto>[]>(
     () =>
       getEmprestimoColumns({
         onEdit: handleOpenEdit,
@@ -180,7 +175,15 @@ export function EmprestimosTable({ initialData = [] }: EmprestimosTableProps) {
         onCancelar: handleCancelar,
         onHistorico: handleOpenHistorico,
       }),
-    [loadData],
+    [
+      handleOpenEdit,
+      handleOpenDelete,
+      handleRetirar,
+      handleRenovar,
+      handleOpenDevolver,
+      handleCancelar,
+      handleOpenHistorico,
+    ],
   );
 
   const table = useReactTable({
@@ -196,14 +199,14 @@ export function EmprestimosTable({ initialData = [] }: EmprestimosTableProps) {
 
   return (
     <div className={styles.wrapper}>
-      {/* 1. Grade de Métricas */}
+      {/* 1. Grade de Métricas (projetadas no servidor via Query CQRS) */}
       <div className={styles.metricsGrid}>
         <div className={styles.metricCard}>
           <div className={styles.metricHeader}>
             <span>Reservas</span>
             <Clock size={16} className="text-amber-500" />
           </div>
-          <div className={styles.metricValue}>{counts.reservado}</div>
+          <div className={styles.metricValue}>{resumo.reservados}</div>
           <div className={styles.metricSubtext}>Aguardando retirada</div>
         </div>
 
@@ -212,26 +215,26 @@ export function EmprestimosTable({ initialData = [] }: EmprestimosTableProps) {
             <span>Em Aberto</span>
             <BookOpen size={16} className="text-blue-500" />
           </div>
-          <div className={styles.metricValue}>{counts.ativos}</div>
+          <div className={styles.metricValue}>{resumo.ativos}</div>
           <div className={styles.metricSubtext}>Empréstimos em uso</div>
         </div>
 
         <div
           className={`${styles.metricCard} ${
-            counts.atrasado > 0 ? styles.metricCardAlert : ''
+            resumo.atrasados > 0 ? styles.metricCardAlert : ''
           }`}
         >
           <div className={styles.metricHeader}>
             <span>Atrasados</span>
             <AlertTriangle
               size={16}
-              className={counts.atrasado > 0 ? 'text-red-600' : 'text-slate-400'}
+              className={resumo.atrasados > 0 ? 'text-red-600' : 'text-slate-400'}
             />
           </div>
-          <div className={styles.metricValue}>{counts.atrasado}</div>
+          <div className={styles.metricValue}>{resumo.atrasados}</div>
           <div className={styles.metricSubtext}>
-            {counts.totalMultas > 0
-              ? `Multas: R$ ${counts.totalMultas.toFixed(2)}`
+            {resumo.totalMultas > 0
+              ? `Multas: ${resumo.totalMultasFormatado}`
               : 'Nenhum atraso'}
           </div>
         </div>
@@ -241,7 +244,7 @@ export function EmprestimosTable({ initialData = [] }: EmprestimosTableProps) {
             <span>Finalizados</span>
             <BookCheck size={16} className="text-emerald-500" />
           </div>
-          <div className={styles.metricValue}>{counts.finalizado}</div>
+          <div className={styles.metricValue}>{resumo.finalizados}</div>
           <div className={styles.metricSubtext}>Devolvidos / Expirados</div>
         </div>
       </div>
@@ -279,7 +282,7 @@ export function EmprestimosTable({ initialData = [] }: EmprestimosTableProps) {
             }`}
           >
             <span>Todos</span>
-            <span className={styles.tabBadge}>{counts.total}</span>
+            <span className={styles.tabBadge}>{resumo.total}</span>
           </button>
 
           <button
@@ -290,7 +293,7 @@ export function EmprestimosTable({ initialData = [] }: EmprestimosTableProps) {
             }`}
           >
             <span>Reservados</span>
-            <span className={styles.tabBadge}>{counts.reservado}</span>
+            <span className={styles.tabBadge}>{resumo.reservados}</span>
           </button>
 
           <button
@@ -301,7 +304,7 @@ export function EmprestimosTable({ initialData = [] }: EmprestimosTableProps) {
             }`}
           >
             <span>Em Aberto</span>
-            <span className={styles.tabBadge}>{counts.ativos}</span>
+            <span className={styles.tabBadge}>{resumo.ativos}</span>
           </button>
 
           <button
@@ -312,7 +315,7 @@ export function EmprestimosTable({ initialData = [] }: EmprestimosTableProps) {
             }`}
           >
             <span>Atrasados</span>
-            <span className={styles.tabBadge}>{counts.atrasado}</span>
+            <span className={styles.tabBadge}>{resumo.atrasados}</span>
           </button>
 
           <button
@@ -323,7 +326,7 @@ export function EmprestimosTable({ initialData = [] }: EmprestimosTableProps) {
             }`}
           >
             <span>Finalizados</span>
-            <span className={styles.tabBadge}>{counts.finalizado}</span>
+            <span className={styles.tabBadge}>{resumo.finalizados}</span>
           </button>
         </div>
 

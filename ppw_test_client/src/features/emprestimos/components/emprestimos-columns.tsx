@@ -26,17 +26,17 @@ import {
   User,
   XCircle,
 } from 'lucide-react';
-import { Emprestimo } from '../type/emprestimo.type';
+import { EmprestimoSummaryItemReadDto } from '../type/emprestimo-read.type';
 import styles from './emprestimos.module.css';
 
 interface EmprestimoColumnsProps {
-  onEdit: (item: Emprestimo) => void;
-  onDelete: (item: Emprestimo) => void;
+  onEdit: (item: EmprestimoSummaryItemReadDto) => void;
+  onDelete: (item: EmprestimoSummaryItemReadDto) => void;
   onRetirar: (id: string) => void;
   onRenovar: (id: string) => void;
-  onDevolver: (item: Emprestimo) => void;
+  onDevolver: (item: EmprestimoSummaryItemReadDto) => void;
   onCancelar: (id: string) => void;
-  onHistorico: (item: Emprestimo) => void;
+  onHistorico: (item: EmprestimoSummaryItemReadDto) => void;
 }
 
 export const getEmprestimoColumns = ({
@@ -47,7 +47,7 @@ export const getEmprestimoColumns = ({
   onDevolver,
   onCancelar,
   onHistorico,
-}: EmprestimoColumnsProps): ColumnDef<Emprestimo>[] => [
+}: EmprestimoColumnsProps): ColumnDef<EmprestimoSummaryItemReadDto>[] => [
   {
     accessorKey: 'tituloItem',
     header: () => <span>Item & Solicitante</span>,
@@ -82,59 +82,59 @@ export const getEmprestimoColumns = ({
     accessorKey: 'status',
     header: () => <span>Status (FSM)</span>,
     cell: ({ row }) => {
-      const status = row.original.status;
+      const { status, statusLabel } = row.original;
       switch (status) {
         case 'RESERVADO':
           return (
             <span className={`${styles.badgeFsm} ${styles.badgeReservado}`}>
               <Clock size={12} />
-              Reservado
+              {statusLabel}
             </span>
           );
         case 'RETIRADO':
           return (
             <span className={`${styles.badgeFsm} ${styles.badgeRetirado}`}>
               <BookOpen size={12} />
-              Em Uso
+              {statusLabel}
             </span>
           );
         case 'ATRASADO':
           return (
             <span className={`${styles.badgeFsm} ${styles.badgeAtrasado}`}>
               <AlertTriangle size={12} />
-              Atrasado
+              {statusLabel}
             </span>
           );
         case 'DEVOLVIDO':
           return (
             <span className={`${styles.badgeFsm} ${styles.badgeDevolvido}`}>
               <CheckCircle2 size={12} />
-              Devolvido
+              {statusLabel}
             </span>
           );
         case 'DEVOLVIDO_COM_MULTA':
           return (
             <span className={`${styles.badgeFsm} ${styles.badgeDevolvidoMulta}`}>
               <DollarSign size={12} />
-              Devolvido c/ Multa
+              {statusLabel}
             </span>
           );
         case 'EXPIRADO':
           return (
             <span className={`${styles.badgeFsm} ${styles.badgeExpirado}`}>
               <Ban size={12} />
-              Expirado (Lazy)
+              {statusLabel}
             </span>
           );
         case 'CANCELADO':
           return (
             <span className={`${styles.badgeFsm} ${styles.badgeCancelado}`}>
               <XCircle size={12} />
-              Cancelado
+              {statusLabel}
             </span>
           );
         default:
-          return <span className={styles.badgeFsm}>{status}</span>;
+          return <span className={styles.badgeFsm}>{statusLabel || status}</span>;
       }
     },
   },
@@ -150,6 +150,7 @@ export const getEmprestimoColumns = ({
         temAvaria,
         status,
         valorMulta,
+        valorMultaFormatado,
         diasAtraso,
       } = row.original;
 
@@ -159,7 +160,13 @@ export const getEmprestimoColumns = ({
             <div className={styles.prazoRow}>
               <Clock size={12} className="text-amber-600 shrink-0" />
               <span>
-                Retirar: <strong>{new Date(dataLimiteRetirada).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</strong>
+                Retirar:{' '}
+                <strong>
+                  {new Date(dataLimiteRetirada).toLocaleString('pt-BR', {
+                    dateStyle: 'short',
+                    timeStyle: 'short',
+                  })}
+                </strong>
               </span>
             </div>
           )}
@@ -168,7 +175,8 @@ export const getEmprestimoColumns = ({
             <div className={styles.prazoRow}>
               <Calendar size={12} className="text-slate-400 shrink-0" />
               <span>
-                Previsto: <strong>{new Date(dataPrevistaDevolucao).toLocaleDateString('pt-BR')}</strong>
+                Previsto:{' '}
+                <strong>{new Date(dataPrevistaDevolucao).toLocaleDateString('pt-BR')}</strong>
               </span>
             </div>
           )}
@@ -182,11 +190,11 @@ export const getEmprestimoColumns = ({
             </div>
           )}
 
-          {valorMulta !== undefined && valorMulta > 0 && (
+          {valorMulta > 0 && (
             <div className={styles.multaTag}>
               <DollarSign size={11} className="shrink-0" />
-              <span>R$ {Number(valorMulta).toFixed(2)}</span>
-              {diasAtraso !== undefined && diasAtraso > 0 && (
+              <span>{valorMultaFormatado}</span>
+              {diasAtraso > 0 && (
                 <span className="font-normal opacity-85">({diasAtraso}d)</span>
               )}
             </div>
@@ -199,9 +207,7 @@ export const getEmprestimoColumns = ({
           )}
 
           {temAvaria && (
-            <span className="text-[10px] text-red-600 font-bold">
-              ⚠️ Avaria
-            </span>
+            <span className="text-[10px] text-red-600 font-bold">⚠️ Avaria</span>
           )}
         </div>
       );
@@ -215,89 +221,82 @@ export const getEmprestimoColumns = ({
 
       return (
         <div className={styles.actionsCell}>
-          {/* AÇÕES DE FLUXO PARA 'RESERVADO': Retirar e Cancelar */}
-          {item.status === 'RESERVADO' && (
-            <>
-              <button
-                type="button"
-                className={styles.actionBtnRetirar}
-                onClick={() => onRetirar(item.id)}
-                title="Confirmar retirada do item"
-              >
-                <BookOpen size={12} />
-                <span>Retirar</span>
-              </button>
-              <button
-                type="button"
-                className={styles.actionBtnCancelar}
-                onClick={() => onCancelar(item.id)}
-                title="Cancelar reserva"
-              >
-                <Ban size={12} />
-                <span>Cancelar</span>
-              </button>
-            </>
+          {item.podeRetirar && (
+            <button
+              type="button"
+              className={styles.actionBtnRetirar}
+              onClick={() => onRetirar(item.id)}
+              title="Confirmar retirada do item"
+            >
+              <BookOpen size={12} />
+              <span>Retirar</span>
+            </button>
           )}
 
-          {/* AÇÕES DE FLUXO PARA 'RETIRADO' OU 'ATRASADO': Devolver e RENOVAR NA BARRA */}
-          {(item.status === 'RETIRADO' || item.status === 'ATRASADO') && (
-            <>
-              <button
-                type="button"
-                className={styles.actionBtnDevolver}
-                onClick={() => onDevolver(item)}
-                title="Registrar devolução do item"
-              >
-                <CheckCircle2 size={12} />
-                <span>Devolver</span>
-              </button>
-              <button
-                type="button"
-                className={styles.actionBtnRenovar}
-                onClick={() => onRenovar(item.id)}
-                title="Renovar prazo de empréstimo"
-              >
-                <RefreshCw size={12} />
-                <span>Renovar</span>
-              </button>
-            </>
+          {item.podeCancelar && (
+            <button
+              type="button"
+              className={styles.actionBtnCancelar}
+              onClick={() => onCancelar(item.id)}
+              title="Cancelar reserva"
+            >
+              <Ban size={12} />
+              <span>Cancelar</span>
+            </button>
           )}
 
-          {/* AUDITORIA INSTANTÂNEA (HISTÓRICO ACID) */}
+          {item.podeDevolver && (
+            <button
+              type="button"
+              className={styles.actionBtnDevolver}
+              onClick={() => onDevolver(item)}
+              title="Registrar devolução do item"
+            >
+              <CheckCircle2 size={12} />
+              <span>Devolver</span>
+            </button>
+          )}
+
+          {item.podeRenovar && (
+            <button
+              type="button"
+              className={styles.actionBtnRenovar}
+              onClick={() => onRenovar(item.id)}
+              title="Renovar prazo de empréstimo"
+            >
+              <RefreshCw size={12} />
+              <span>Renovar</span>
+            </button>
+          )}
+
           <button
             type="button"
             className={`${styles.actionIconBtn} ${styles.actionIconBtnAudit}`}
-            title="Trilha de Auditoria (Audit Log ACID)"
+            title={`Trilha de Auditoria (${item.totalEventosHistorico} eventos)`}
             onClick={() => onHistorico(item)}
           >
             <History size={13} />
           </button>
 
-          {/* MENU SUSPENSO DE GESTÃO DO REGISTRO */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className={styles.actionIconBtn}
-                title="Mais Opções"
-              >
+              <button type="button" className={styles.actionIconBtn} title="Mais Opções">
                 <MoreHorizontal size={13} />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
               <DropdownMenuLabel>Gerenciamento</DropdownMenuLabel>
 
-              <DropdownMenuItem onClick={() => onEdit(item)}>
-                <Edit2 className="mr-2 h-3.5 w-3.5 text-slate-600" />
-                Editar Dados
-              </DropdownMenuItem>
+              {item.podeEditar && (
+                <DropdownMenuItem onClick={() => onEdit(item)}>
+                  <Edit2 className="mr-2 h-3.5 w-3.5 text-slate-600" />
+                  Editar Dados
+                </DropdownMenuItem>
+              )}
 
-              <DropdownMenuSeparator />
+              {item.podeEditar && <DropdownMenuSeparator />}
 
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => onDelete(item)}
-              >
+              <DropdownMenuItem variant="destructive" onClick={() => onDelete(item)}>
                 <Trash2 className="mr-2 h-3.5 w-3.5 text-red-600" />
                 Excluir
               </DropdownMenuItem>

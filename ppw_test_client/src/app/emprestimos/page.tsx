@@ -1,4 +1,4 @@
-import { getAllEmprestimos } from '@/features/emprestimos/api/emprestimo.actions';
+import { listEmprestimosSummaryQuery } from '@/features/emprestimos/api/emprestimo.queries';
 import { EmprestimosTable } from '@/features/emprestimos/components/EmprestimosTable';
 import { Button } from '@/components/ui/button';
 import { BookMarked, ShieldAlert } from 'lucide-react';
@@ -7,7 +7,7 @@ import Link from 'next/link';
 export const dynamic = 'force-dynamic';
 
 export default async function EmprestimosPage() {
-  const initialData = await getAllEmprestimos();
+  const initialSummary = await listEmprestimosSummaryQuery();
 
   return (
     <main className="min-h-screen bg-slate-50/50 py-8 px-4 sm:px-6 lg:px-8">
@@ -23,7 +23,7 @@ export default async function EmprestimosPage() {
                 Sistema de Controle de Empréstimos e Reservas
               </h1>
               <p className="text-sm text-muted-foreground">
-                Atividade 4 — Resiliência Visual (Error Boundaries) e Monitoramento de Erros com GlitchTip
+                Atividade 5 — Arquitetura CQRS (Segregação de Commands, Queries e Read Models)
               </p>
             </div>
           </div>
@@ -37,7 +37,7 @@ export default async function EmprestimosPage() {
         </div>
 
         {/* Tabela de Dados e Ações com Dialogs */}
-        <EmprestimosTable initialData={initialData} />
+        <EmprestimosTable initialSummary={initialSummary} />
       </div>
     </main>
   );

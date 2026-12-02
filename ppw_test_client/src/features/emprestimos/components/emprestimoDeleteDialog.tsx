@@ -3,15 +3,15 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Field, FieldGroup } from '@/components/ui/field';
+import { Field } from '@/components/ui/field';
 import * as React from 'react';
-import { deleteEmprestimo } from '../api/emprestimo.actions';
-import { Emprestimo, InitialActionState } from '../type/emprestimo.type';
+import { excluirEmprestimoCommand } from '../api/emprestimo.commands';
+import { EmprestimoSummaryItemReadDto } from '../type/emprestimo-read.type';
 
 interface EmprestimoDeleteDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  emprestimoToDelete: Emprestimo | null;
+  emprestimoToDelete: EmprestimoSummaryItemReadDto | null;
   onSuccess?: () => void;
 }
 
@@ -35,7 +35,7 @@ export function EmprestimoDeleteDialog({
     setIsPending(true);
     setErrorMsg('');
     try {
-      const res = await deleteEmprestimo(InitialActionState, { id: emprestimoToDelete.id });
+      const res = await excluirEmprestimoCommand(emprestimoToDelete.id);
       if (res.success) {
         onOpenChange(false);
         onSuccess?.();
